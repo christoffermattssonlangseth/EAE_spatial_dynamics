@@ -1,0 +1,122 @@
+# =============================================================================
+# MOG_PLP_spatiotemporal — Master Configuration
+# =============================================================================
+# All pipeline scripts load this file. Edit parameters here; do not hardcode
+# values in individual scripts.
+
+data:
+  input_dir: "data/h5ad/"
+  output_dir: "output/"
+
+# ─── Disease model definitions ───────────────────────────────────────────────
+models:
+  MOG:
+    baseline: "MOG CFA"
+    order:
+      - "MOG CFA"
+      - "non symptomatic"
+      - "early onset"
+      - "chronic peak"
+      - "chronic long"
+  PLP:
+    baseline: "PLP CFA"
+    order:
+      - "PLP CFA"
+      - "onset I"
+      - "onset II"
+      - "monophasic"
+      - "peak I"
+      - "remitt I"
+      - "peak II"
+      - "remitt II"
+      - "peak III"
+
+# ─── Per-timepoint colour palettes (ordered as above) ────────────────────────
+colors:
+  MOG:
+    - "#f7f7f7"
+    - "#d9d9d9"
+    - "#969696"
+    - "#525252"
+    - "#252525"
+  PLP:
+    - "#f7fcfd"
+    - "#e0ecf4"
+    - "#bfd3e6"
+    - "#9ebcda"
+    - "#8c96c6"
+    - "#8c6bb1"
+    - "#88419d"
+    - "#6e016b"
+    - "#4d004b"
+
+# ─── Preprocessing ───────────────────────────────────────────────────────────
+preprocessing:
+  min_counts: 200          # minimum UMI counts per cell
+  min_genes: 50            # minimum detected genes per cell
+  max_counts: 50000        # upper cap for doublet-like cells
+  normalization: "scran"   # "scran" | "scanpy"  (scanpy = normalize_total + log1p)
+  n_top_genes: 3000        # highly variable genes for downstream use
+
+# ─── Spatial graph ───────────────────────────────────────────────────────────
+spatial:
+  n_neighbors: 15          # k for sq.gr.spatial_neighbors kNN graph
+  coord_type: "generic"    # Xenium coordinates are in microns (not pixel grid)
+  radius: null             # set a float (µm) to also build a distance-based graph
+  delaunay: true           # used in 03_spatial_domains for CellCharter
+
+# ─── scVI latent embedding ───────────────────────────────────────────────────
+scvi:
+  n_latent: 20
+  n_layers: 2
+  n_epochs: 400
+  batch_key: "sample_id"
+  categorical_covariates:
+    - "model"
+    - "timepoint"
+  early_stopping: true
+  early_stopping_patience: 30
+
+# ─── BANKSY-style neighbourhood aggregation ───────────────────────────────────
+banksy:
+  enabled: true
+  decay: 0.2               # inverse-distance weighting decay λ; neighbour weight ∝ exp(-λ·d)
+  n_neighbours: 15         # neighbours used for aggregation (matches spatial.n_neighbors)
+
+# ─── CellCharter / GMM spatial domains ───────────────────────────────────────
+cellcharter:
+  n_layers: 3              # neighbourhood aggregation layers before GMM
+  use_rep: "X_scVI"        # latent rep passed to aggregate_neighbors
+  gmm_components:          # range of k to evaluate
+    - 5
+    - 7
+    - 9
+    - 11
+    - 13
+    - 15
+  covariance_type: "full"
+  n_init: 3
+
+# ─── Leiden clustering (kept for exploratory use; not used as input) ──────────
+clustering:
+  resolutions:
+    - 0.2
+    - 0.5
+    - 1.0
+
+# ─── NMF gene programs ───────────────────────────────────────────────────────
+nmf:
+  k_values:
+    - 10
+    - 15
+    - 20
+  max_iter: 500
+  tol: 1.0e-4
+
+# ─── Pseudotime / diffusion ───────────────────────────────────────────────────
+pseudotime:
+  n_dcs: 15                # number of diffusion components
+  n_branchings: 1
+
+# ─── Global reproducibility seed ─────────────────────────────────────────────
+seed: 42
